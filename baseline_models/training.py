@@ -2,6 +2,7 @@ import pandas as pd
 from scipy import stats
 from sklearn.base import clone
 from sklearn.metrics import mean_absolute_error, root_mean_squared_error, r2_score
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .models import _MODELS
@@ -93,7 +94,24 @@ def train_model(model,
                 X,
                 y,
                 splits,
+                preprocessor=None,
                 ):
+    """
+    Fit a fresh copy of the model on the training molecules of each split.
+
+    Args:
+        model: unfitted sklearn-compatible regressor.
+        X: feature matrix of all molecules.
+        y: targets of all molecules.
+        splits: list of (train, validation, test) index arrays.
+        preprocessor: optional unfitted sklearn transformer, e.g., from `make_preprocessor`.
+            A fresh copy is fit on the training molecules of each split and stored in the
+            returned model, so the model can be applied directly to unprocessed features.
+
+    Returns:
+        summary dataframe, predictions dataframe, list of fitted models (one per split),
+        list of target scalers (one per split).
+    """
 
     dfs_pred_tmp = []
     dfs_summary_tmp = []
@@ -118,6 +136,8 @@ def train_model(model,
 
         # fit a fresh copy for each fold so `models` holds one fitted model per split
         fold_model = clone(model)
+        if preprocessor is not None:
+            fold_model = Pipeline([('preprocess', clone(preprocessor)), ('model', fold_model)])
         fold_model.fit(X_train, y_train_scaled.flatten())
         models.append(fold_model)
 
@@ -175,11 +195,13 @@ class Objective:
                  model_type,
                  _MODELS=_MODELS,
                  random_state=42,
+                 preprocessor=None,
                  ):
         self.X = X
         self.y = y
         self.splits = splits
         self.model_type = model_type
+        self.preprocessor = preprocessor
 
         self._MODELS = _MODELS
 
@@ -194,6 +216,7 @@ class Objective:
                                           X=self.X,
                                           y=self.y,
                                           splits=self.splits,
+                                          preprocessor=self.preprocessor,
                                           )
 
         return df_summary.query("set == 'val'")['RMSE'].mean()

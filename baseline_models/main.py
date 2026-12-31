@@ -9,6 +9,7 @@ import pandas as pd
 import yaml
 
 from .features.create_features import create_features
+from .features.preprocessing import make_preprocessor
 from .training import Objective, callback, naive_baseline, train_model
 from .utils.utils import save_models
 
@@ -96,6 +97,9 @@ class BaselineML(object):
                                 n_cpus=self.n_cpus_featurize
                                 )
             
+            # preprocessing that is fit on the training molecules of each split (None if not needed)
+            preprocessor = make_preprocessor(featurizer, rxn_mode=self.rxn_mode)
+
             # ensure the dimensions match before proceeding
             self.logger.info(f'X.shape is: {X.shape}')
             if X.shape[0] != len(y):
@@ -122,6 +126,7 @@ class BaselineML(object):
                         splits=self.splits,
                         model_type=model_type,
                         random_state=self.random_state,
+                        preprocessor=preprocessor,
                     ),
                     n_trials=self.n_trials,
                     n_jobs=self.n_cpus_optuna,
@@ -149,7 +154,11 @@ class BaselineML(object):
                     X=X,
                     y=y,
                     splits=self.splits,
+                    preprocessor=preprocessor,
                 )
+                if preprocessor is not None:
+                    keep = models[0].named_steps['preprocess'].named_steps['min_support'].keep_
+                    self.logger.info(f"Minimum-support filter kept {keep.sum()} of {len(keep)} columns (split 0)")
               
                 with open(os.path.join(self.save_dir, f"{model_type}_{save_file_name}_y_scalers.pkl"), "wb") as f:
                     pkl.dump(y_scalers, f)
