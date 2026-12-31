@@ -2,7 +2,7 @@
 
 Trains baseline ML models from sklearn on various fingerprints and descriptors from RDKit:
 
-- **Featurizers**: Morgan, atom pair, donor pair, topological torsion, RDKit path, Avalon, MACCS, MQN, and RDKit 2D descriptors (raw or normalized, via descriptastorus). Featurizers can be concatenated, and reactions are featurized as `[reactant FP, product FP - reactant FP]`.
+- **Featurizers**: Morgan, atom pair, donor pair, topological torsion, RDKit path, Avalon, MACCS, MQN, and RDKit 2D descriptors (raw or normalized, via descriptastorus), and Mordred 2D descriptors (via mordredcommunity). Featurizers can be concatenated, and reactions are featurized as `[reactant FP, product FP - reactant FP]`.
 - **Models**: Lasso, Ridge, LinearSVR, SVR, PLS, MLP, random forest, and XGBoost.
 - **Hyperparameter search**: Optuna (TPE sampler) minimizes the mean validation RMSE over the provided splits, then the best model is refit on each split.
 - **Prediction**: an ensemble of the per-split models, reported as the mean and standard deviation.
@@ -128,6 +128,32 @@ older RDKit versions for any molecule containing such a nitrogen (37 of the 1,12
 molecules). descriptastorus still normalizes this column with a distribution fitted to the
 old definition.
 
+## Mordred descriptors
+
+The `mordred` featurizer computes the 1613 Mordred 2D descriptors with
+[mordredcommunity](https://github.com/JacksonBurns/mordred-community) (imported as
+`mordred`). The original `mordred` package does not install with numpy 2 and Python 3.12.
+The 3D descriptors are not used because they need conformers. Mordred reports a value it
+cannot compute, such as the maximum E-state of an atom type the molecule does not contain,
+as NaN. `mordred` cannot be concatenated with other featurizers (`mordred+morgan`).
+
+Descriptors need preprocessing that depends on the training molecules, so it is fit on the
+training molecules of each split and stored inside that split's model, which therefore
+accepts the raw featurizer output and `predict.py` needs no extra step. The same
+preprocessing is used for every model type and for reactions:
+
+1. Drop columns in which fewer than 5 training molecules differ from the most common value.
+   This removes constant and all-NaN columns and columns that single out one or a few molecules.
+2. z-score with the mean and standard deviation of the observed (non-NaN) training values.
+3. Replace NaN with 0, the training mean after z-scoring.
+4. Clip to +-6 standard deviations.
+
+Each model checks that the Mordred descriptor set matches the one it was fit on and
+warns if the `mordredcommunity` version differs. The design follows
+[fastprop](https://github.com/JacksonBurns/fastprop/blob/4a93eeeb0841d79272121926b5697e0fe7fd4956/fastprop/data.py#L85-L118),
+except that the variance uses observed values only and the clip is on by default as in the
+[CheMeleon Mordred baselines](https://github.com/JacksonBurns/chemeleon/blob/b5e5bd88a7070c3f278e7e65e85b792617bf125c/models/rf_mordred/evaluate.py#L181-L191).
+
 ## Notebooks
 
 ```bash
@@ -165,7 +191,7 @@ Rerun the examples and notebooks to check the outputs, then commit the updated `
 │   ├── main.py                 # BaselineML: featurize, Optuna search, refit, save
 │   ├── training.py             # train_model, Optuna objective, naive baseline, metrics
 │   ├── models.py               # model constructors and their search spaces
-│   ├── features/               # featurizers and create_features
+│   ├── features/               # featurizers, create_features, and Mordred preprocessing
 │   ├── plotting_utils/         # parity, residual, and classification plots
 │   └── utils/                  # CLI parsing, logging, yaml
 ├── train.py                    # CLI: train
