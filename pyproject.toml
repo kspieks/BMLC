@@ -13,6 +13,7 @@ dependencies = [
     "descriptastorus>=2.8",
     "joblib>=1.6",
     "matplotlib>=3.11",
+    "mordredcommunity>=2.1",
     "numpy>=2.5",
     "optuna>=5.0",
     "pandas>=3.1",
