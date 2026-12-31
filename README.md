@@ -23,6 +23,9 @@ uv run bash predict.sh
 
 # open the notebooks (or `uv run jupyter notebook`)
 uv run jupyter lab
+
+# run the tests
+uv run --group dev pytest
 ```
 
 ## Setup
@@ -137,6 +140,15 @@ The 3D descriptors are not used because they need conformers. Mordred reports a 
 cannot compute, such as the maximum E-state of an atom type the molecule does not contain,
 as NaN. `mordred` cannot be concatenated with other featurizers (`mordred+morgan`).
 
+Select it in the featurizer settings yaml like any other featurizer. It takes no settings:
+
+```yaml
+mordred:
+    parameters:
+        - {}
+    save_file_name: mordred
+```
+
 Descriptors need preprocessing that depends on the training molecules, so it is fit on the
 training molecules of each split and stored inside that split's model, which therefore
 accepts the raw featurizer output and `predict.py` needs no extra step. The same
@@ -175,6 +187,22 @@ In VS Code, select `.venv/bin/python` as the notebook kernel instead.
 | `ipython/compare_fingerprint_generators.ipynb` | Checks that different RDKit APIs give the same Morgan and atom pair fingerprints |
 | `ipython/parallel_plot.ipynb` | HiPlot parallel-coordinates plot of Optuna results |
 
+## Tests
+
+The tests cover the Mordred featurizer and its preprocessing: the minimum-support filter,
+z-scoring on observed values, NaN filling, clipping, the descriptor-set check, reaction
+mode, and training, saving and loading a model. They take about 5 seconds. The `dev` group
+holds pytest and is not installed by `uv sync`.
+
+```bash
+uv run --group dev pytest             # all tests; the first run installs pytest
+uv run --group dev pytest -k clip     # only tests with "clip" in their name
+uv run --group dev pytest -x -q       # stop at the first failure, short output
+```
+
+Or install pytest once and use the activated environment: `uv sync --group dev`, then
+`source .venv/bin/activate` and `pytest`. The tests are in `tests/`.
+
 ## Updating package versions
 
 ```bash
@@ -196,6 +224,7 @@ Rerun the examples and notebooks to check the outputs, then commit the updated `
 │   └── utils/                  # CLI parsing, logging, yaml
 ├── train.py                    # CLI: train
 ├── predict.py                  # CLI: predict
+├── tests/                      # pytest tests for the Mordred featurizer and preprocessing
 ├── examples/                   # ESOL and RDB7 data, splits, scripts, and results
 ├── ipython/                    # notebooks
 ├── pyproject.toml
