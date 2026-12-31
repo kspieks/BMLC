@@ -29,6 +29,10 @@ dependencies = [
 source = "https://github.com/kspieks/BMLC"
 
 [dependency-groups]
+# Extra packages needed only to run the tests
+dev = [
+    "pytest>=9.2.0",
+]
 # Extra packages needed only to run the notebooks
 notebooks = [
     "astartes>=1.3",
